@@ -1,0 +1,12 @@
+{
+    "name": "io.oakestra.autoscaler",
+    "networks": [],
+    "volumes": [],
+    "services": [{
+	"image": "ghcr.io/gonsoos/oak-autoscaler:latest",
+	"service_name": "root_autoscaler",
+	"networks": [],
+	"volumes": [],
+	"ports": {"10005":"10005"}
+    }]
+}
