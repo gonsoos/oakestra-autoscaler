@@ -1,30 +1,34 @@
 package main
 
 import (
-	"fmt"
 	"log"
-	"os"
 	"time"
 )
 
 const queryInterval = 15 * time.Second
 
 func main() {
-	if len(os.Args) != 2 {
-		log.Fatalf("usage: %s <job-id>", os.Args[0])
+	if err := startHookServer(); err != nil {
+		log.Fatal(err)
 	}
-	jobID := os.Args[1]
+	// Retry: the resource abstractor may not be up yet.
+	for {
+		err := registerHooks()
+		if err == nil {
+			break
+		}
+		log.Print(err)
+		time.Sleep(queryInterval)
+	}
 
 	ticker := time.NewTicker(queryInterval)
 	defer ticker.Stop()
 
+	var count time.Duration
 	for ; true; <-ticker.C {
-		job, err := QueryJob(jobID)
-		if err != nil {
-			// Keep polling: the resource abstractor may be briefly unavailable.
-			log.Print(err)
-			continue
+		count += queryInterval
+		if count >= time.Minute {
+			break
 		}
-		fmt.Println(job)
 	}
 }

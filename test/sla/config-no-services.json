@@ -1,0 +1,17 @@
+{
+  "sla_version": "v2.0",
+  "customerID": "Admin",
+  "applications": [
+    {
+      "application_name": "autoscalertest",
+      "application_namespace": "test",
+      "application_desc": "Sets the autoscaler config without deploying any service",
+      "extra": {
+        "io.oakestra.autoscaler": {
+          "placeholder": "from-sla"
+        }
+      },
+      "microservices": []
+    }
+  ]
+}

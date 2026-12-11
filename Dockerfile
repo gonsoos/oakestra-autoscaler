@@ -15,5 +15,8 @@ COPY --from=build-stage /bin/autoscaler /autoscaler
 
 ENV RESOURCE_ABSTRACTOR_URL=localhost
 ENV RESOURCE_ABSTRACTOR_PORT=11011
+# Address the resource abstractor uses to reach this container's hook endpoints.
+ENV AUTOSCALER_URL=localhost
+ENV AUTOSCALER_PORT=10005
 
 ENTRYPOINT ["/autoscaler", "123"]
