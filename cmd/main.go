@@ -3,17 +3,23 @@ package main
 import (
 	"log"
 	"time"
+
+	"gonsoos/oakestra-autoscaler/internal/resourceabstractor"
 )
 
 const queryInterval = 15 * time.Second
 
 func main() {
+	ra, err := resourceabstractor.FromEnv()
+	if err != nil {
+		log.Fatal(err)
+	}
 	if err := startHookServer(); err != nil {
 		log.Fatal(err)
 	}
 	// Retry: the resource abstractor may not be up yet.
 	for {
-		err := registerHooks()
+		err := registerHooks(ra)
 		if err == nil {
 			break
 		}
