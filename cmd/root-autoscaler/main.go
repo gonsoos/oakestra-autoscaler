@@ -27,11 +27,16 @@ func main() {
 		log.Fatal(err)
 	}
 
+	maxReplicas, err := env.Int("DEFAULT_MAX_REPLICAS", 5)
+	if err != nil {
+		log.Fatal(err)
+	}
+	store := config.NewStore(config.Defaults{MaxReplicas: maxReplicas})
+
 	err = hooks.Listen(os.Getenv("AUTOSCALER_PORT"), hooks.Handlers{
 		OnCreate: func(app *resourceabstractor.Application) {
-			cfg := config.FromApplication(app)
-			config.Set(cfg)
-			logger.InfoLogger("application %s being created, autoscaler config: %+v", app.Name, cfg)
+			services := store.Apply(app)
+			logger.InfoLogger("application %s being created, scaling config: %+v", app.Name, services)
 		},
 	})
 	if err != nil {
