@@ -1,0 +1,58 @@
+{
+  "sla_version": "v2.0",
+  "customerID": "Admin",
+  "applications": [
+    {
+      "application_name": "autoscalecpu",
+      "application_namespace": "test",
+      "application_desc": "Each instance burns one CPU core for 5 minutes, then idles: the autoscaler should scale burner up to 3 instances, and back down once they idle",
+      "extra": {
+        "io.oakestra.autoscaler": {
+          "burner": {
+            "algorithm": "cpu-threshold",
+            "min_replicas": 1,
+            "max_replicas": 3
+          }
+        }
+      },
+      "microservices": [
+        {
+          "microserviceID": "",
+          "microservice_name": "burner",
+          "microservice_namespace": "test",
+          "virtualization": "container",
+          "cmd": ["sh", "-c", "timeout 300 sh -c 'while :; do :; done'; while :; do sleep 3600; done"],
+          "memory": 100,
+          "vcpus": 1,
+          "vgpus": 0,
+          "vtpus": 0,
+          "bandwidth_in": 0,
+          "bandwidth_out": 0,
+          "storage": 0,
+          "code": "docker.io/library/busybox:latest",
+          "state": "",
+          "port": "",
+          "added_files": []
+        },
+        {
+          "microserviceID": "",
+          "microservice_name": "idle",
+          "microservice_namespace": "test",
+          "virtualization": "container",
+          "cmd": ["sh", "-c", "while :; do sleep 3600; done"],
+          "memory": 100,
+          "vcpus": 1,
+          "vgpus": 0,
+          "vtpus": 0,
+          "bandwidth_in": 0,
+          "bandwidth_out": 0,
+          "storage": 0,
+          "code": "docker.io/library/busybox:latest",
+          "state": "",
+          "port": "",
+          "added_files": []
+        }
+      ]
+    }
+  ]
+}
