@@ -1,0 +1,18 @@
+{
+    "name": "io.oakestra.autoscaler.cluster",
+    "networks": [],
+    "volumes": [],
+    "services": [{
+	"image": "ghcr.io/gonsoos/oak-autoscaler:latest",
+	"service_name": "cluster_autoscaler",
+	"command": ["/cluster-autoscaler"],
+	"networks": ["oakestra"],
+	"volumes": [],
+	"ports": {"10006":"10006"},
+	"environment": {
+	    "RESOURCE_ABSTRACTOR_URL": "cluster_resource_abstractor",
+	    "RESOURCE_ABSTRACTOR_PORT": "11012",
+	    "AUTOSCALER_PORT": "10006"
+	}
+    }]
+}

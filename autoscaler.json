@@ -5,8 +5,18 @@
     "services": [{
 	"image": "ghcr.io/gonsoos/oak-autoscaler:latest",
 	"service_name": "root_autoscaler",
-	"networks": [],
+	"command": ["/root-autoscaler"],
+	"networks": ["oakestra"],
 	"volumes": [],
-	"ports": {"10005":"10005"}
+	"ports": {"10005":"10005"},
+	"environment": {
+	    "RESOURCE_ABSTRACTOR_URL": "root_resource_abstractor",
+	    "RESOURCE_ABSTRACTOR_PORT": "11011",
+	    "SYSTEM_MANAGER_URL": "system_manager",
+	    "SYSTEM_MANAGER_PORT": "10000",
+	    "AUTOSCALER_URL": "root_autoscaler",
+	    "AUTOSCALER_PORT": "10005",
+	    "CLUSTER_AUTOSCALER_PORT": "10006"
+	}
     }]
 }
