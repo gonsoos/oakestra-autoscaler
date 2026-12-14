@@ -31,7 +31,12 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	syncInterval, err := env.Duration("SLA_SYNC_INTERVAL", 30*time.Second)
+	if err != nil {
+		log.Fatal(err)
+	}
 	store := config.NewStore(config.Defaults{MaxReplicas: maxReplicas})
+	go config.Sync(context.Background(), ra, store, syncInterval)
 
 	err = hooks.Listen(os.Getenv("AUTOSCALER_PORT"), hooks.Handlers{
 		OnCreate: func(app *resourceabstractor.Application) {

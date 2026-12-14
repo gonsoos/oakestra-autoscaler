@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"time"
 )
 
 // Addr builds an http base URL from a host and a port env var.
@@ -15,6 +16,22 @@ func Addr(hostVar, portVar string) (string, error) {
 		return "", fmt.Errorf("%s and %s must be set", hostVar, portVar)
 	}
 	return fmt.Sprintf("http://%s:%s", host, port), nil
+}
+
+// Duration returns the duration in env var name, e.g. "30s", or def if it is unset.
+func Duration(name string, def time.Duration) (time.Duration, error) {
+	v := os.Getenv(name)
+	if v == "" {
+		return def, nil
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil {
+		return 0, fmt.Errorf("%s: %w", name, err)
+	}
+	if d <= 0 {
+		return 0, fmt.Errorf("%s must be positive, got %s", name, v)
+	}
+	return d, nil
 }
 
 // Int returns the integer in env var name, or def if it is unset.
