@@ -18,6 +18,14 @@ func Addr(hostVar, portVar string) (string, error) {
 	return fmt.Sprintf("http://%s:%s", host, port), nil
 }
 
+// String returns env var name, or def if it is unset.
+func String(name, def string) string {
+	if v := os.Getenv(name); v != "" {
+		return v
+	}
+	return def
+}
+
 // Duration returns the duration in env var name, e.g. "30s", or def if it is unset.
 func Duration(name string, def time.Duration) (time.Duration, error) {
 	v := os.Getenv(name)
