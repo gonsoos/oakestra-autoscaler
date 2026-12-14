@@ -1,4 +1,7 @@
-// Command root-autoscaler is the root-level component of the autoscaler plugin.
+// Command root-autoscaler is the root-level component of the autoscaler
+// plugin. It reads the services' scaling configuration from their SLAs, asks
+// the cluster autoscalers for metrics and scales services through the System
+// Manager.
 package main
 
 import (
@@ -9,36 +12,72 @@ import (
 
 	"gonsoos/oakestra-autoscaler/internal/env"
 	"gonsoos/oakestra-autoscaler/internal/resourceabstractor"
+	"gonsoos/oakestra-autoscaler/internal/root/clusters"
 	"gonsoos/oakestra-autoscaler/internal/root/config"
+	"gonsoos/oakestra-autoscaler/internal/root/controller"
 	"gonsoos/oakestra-autoscaler/internal/root/hooks"
+	"gonsoos/oakestra-autoscaler/internal/root/systemmanager"
 	"gonsoos/oakestra-autoscaler/logger"
 )
 
-const queryInterval = 15 * time.Second
+// settings are the root autoscaler's env vars, see the README.
+type settings struct {
+	selfURL, port      string
+	clusterPort        string
+	maxReplicas        int
+	syncInterval       time.Duration
+	scalingInterval    time.Duration
+	cooldown           time.Duration
+	registerRetryDelay time.Duration
+}
+
+func readSettings() (settings, error) {
+	var s settings
+	var err error
+	// The base URL under which the resource abstractor reaches this autoscaler.
+	if s.selfURL, err = env.Addr("AUTOSCALER_URL", "AUTOSCALER_PORT"); err != nil {
+		return s, err
+	}
+	s.port = os.Getenv("AUTOSCALER_PORT")
+	s.clusterPort = env.String("CLUSTER_AUTOSCALER_PORT", "10006")
+	if s.maxReplicas, err = env.Int("DEFAULT_MAX_REPLICAS", 5); err != nil {
+		return s, err
+	}
+	if s.syncInterval, err = env.Duration("SLA_SYNC_INTERVAL", 30*time.Second); err != nil {
+		return s, err
+	}
+	if s.scalingInterval, err = env.Duration("SCALING_INTERVAL", 15*time.Second); err != nil {
+		return s, err
+	}
+	if s.cooldown, err = env.Duration("SCALE_COOLDOWN", time.Minute); err != nil {
+		return s, err
+	}
+	s.registerRetryDelay = 15 * time.Second
+	return s, nil
+}
 
 func main() {
+	if os.Getenv("DEBUG") != "" {
+		logger.Init(true)
+	}
+	s, err := readSettings()
+	if err != nil {
+		log.Fatal(err)
+	}
 	ra, err := resourceabstractor.FromEnv()
 	if err != nil {
 		log.Fatal(err)
 	}
-	// The base URL under which the resource abstractor reaches this autoscaler.
-	self, err := env.Addr("AUTOSCALER_URL", "AUTOSCALER_PORT")
+	sm, err := systemmanager.FromEnv()
 	if err != nil {
 		log.Fatal(err)
 	}
+	ctx := context.Background()
 
-	maxReplicas, err := env.Int("DEFAULT_MAX_REPLICAS", 5)
-	if err != nil {
-		log.Fatal(err)
-	}
-	syncInterval, err := env.Duration("SLA_SYNC_INTERVAL", 30*time.Second)
-	if err != nil {
-		log.Fatal(err)
-	}
-	store := config.NewStore(config.Defaults{MaxReplicas: maxReplicas})
-	go config.Sync(context.Background(), ra, store, syncInterval)
+	store := config.NewStore(config.Defaults{MaxReplicas: s.maxReplicas})
+	go config.Sync(ctx, ra, store, s.syncInterval)
 
-	err = hooks.Listen(os.Getenv("AUTOSCALER_PORT"), hooks.Handlers{
+	err = hooks.Listen(s.port, hooks.Handlers{
 		OnCreate: func(app *resourceabstractor.Application) {
 			services := store.Apply(app)
 			logger.InfoLogger("application %s being created, scaling config: %+v", app.Name, services)
@@ -49,22 +88,15 @@ func main() {
 	}
 	// Retry: the resource abstractor may not be up yet.
 	for {
-		err := hooks.Register(context.Background(), ra, self)
+		err := hooks.Register(ctx, ra, s.selfURL)
 		if err == nil {
 			break
 		}
 		log.Print(err)
-		time.Sleep(queryInterval)
+		time.Sleep(s.registerRetryDelay)
 	}
 
-	ticker := time.NewTicker(queryInterval)
-	defer ticker.Stop()
-
-	var count time.Duration
-	for ; true; <-ticker.C {
-		count += queryInterval
-		if count >= time.Minute {
-			break
-		}
-	}
+	logger.InfoLogger("root autoscaler running, scaling every %s", s.scalingInterval)
+	ctrl := controller.New(ra, store, clusters.New(ra, s.clusterPort), sm, s.cooldown)
+	ctrl.Run(ctx, s.scalingInterval)
 }
