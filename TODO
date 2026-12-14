@@ -1,0 +1,5 @@
+# TODO
+
+- **Changing `extra` after creation:** Oakestra's API can't do it. The periodic sync picks up changes made directly in
+  the RA, or an application that is deleted and recreated.
+  - Verification: Edit the app's `extra` directly in the RA and confirm the next sync applies it.
