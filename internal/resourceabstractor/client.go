@@ -40,6 +40,11 @@ func FromEnv() (*Client, error) {
 	return New(addr), nil
 }
 
+// errStatus is wrapped into errors for unexpected response statuses.
+type errStatus int
+
+func (e errStatus) Error() string { return http.StatusText(int(e)) }
+
 // call sends body (if not nil) as JSON, expects status want and decodes the
 // response into out (if not nil).
 func (c *Client) call(ctx context.Context, method, path string, body, out any, want int) error {
@@ -66,7 +71,7 @@ func (c *Client) call(ctx context.Context, method, path string, body, out any, w
 	defer resp.Body.Close()
 
 	if resp.StatusCode != want {
-		return fmt.Errorf("%s %s: unexpected status %s", method, path, resp.Status)
+		return fmt.Errorf("%s %s: unexpected status %s: %w", method, path, resp.Status, errStatus(resp.StatusCode))
 	}
 	if out != nil {
 		if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
