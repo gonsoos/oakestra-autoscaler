@@ -40,6 +40,9 @@ type Input struct {
 	// Metrics holds the metrics the algorithm asked for, by cluster ID and
 	// then by metric name. Clusters that could not answer are left out.
 	Metrics map[string]map[string]api.MetricResponse
+	// Unanswered lists the clusters that run the service but whose metrics
+	// could not be fetched.
+	Unanswered []string
 }
 
 // Service is the service an algorithm decides about.
