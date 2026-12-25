@@ -5,7 +5,7 @@
     "services": [{
 	"image": "ghcr.io/gonsoos/oak-autoscaler:latest",
 	"service_name": "cluster_autoscaler",
-	"command": ["/cluster-autoscaler"],
+	"command": "/cluster-autoscaler",
 	"networks": ["oakestra"],
 	"volumes": [],
 	"ports": {"10006":"10006"},
