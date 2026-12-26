@@ -31,3 +31,27 @@ func TestGetJob(t *testing.T) {
 		t.Errorf("missing job: err = %v, want ErrNotFound", err)
 	}
 }
+
+func TestGetWorker(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/resources/w1" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{"_id": "w1", "vcpus": 6, "cpu_percent": 2.5}`))
+	}))
+	defer srv.Close()
+	c := New(srv.URL)
+
+	worker, err := c.GetWorker(context.Background(), "w1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *worker != (Worker{ID: "w1", Cores: 6}) {
+		t.Errorf("got %+v", worker)
+	}
+
+	if _, err := c.GetWorker(context.Background(), "missing"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("missing worker: err = %v, want ErrNotFound", err)
+	}
+}

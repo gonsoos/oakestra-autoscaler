@@ -57,7 +57,11 @@ down while a cluster running the service can't be asked for its metrics.
 | `scale_down` | `40`    | Threshold in percent for removing an instance; must be below `scale_up`.     |
 | `window`     | `0`     | Number of recent samples per instance to average; `0` uses the latest value. |
 
-The utilization is what the workers report for each instance. It may be relative to a single core and exceed 100%.
+The utilization is relative to the CPU cores the service requests per instance (its `vcpus`, 1 by default): an
+instance keeping one core busy is at 100% with `vcpus: 1` and at 50% with `vcpus: 2`, whatever the size of its worker.
+It can exceed 100% if the runtime lets instances use more than they requested. The cluster autoscaler converts what
+the workers report, which for containers is relative to all of the worker's cores, and for unikernels and crosvm to
+one core. Container instances on workers the cluster's resource abstractor doesn't know are left out.
 
 After each scaling action, a service isn't scaled again for `SCALE_COOLDOWN`, and not while new instances are still
 being scheduled or deployed.

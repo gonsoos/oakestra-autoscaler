@@ -24,8 +24,10 @@ const MetricsPath = "/api/v1/metrics"
 
 // Metrics every cluster autoscaler provides.
 const (
-	// MetricCPUAverage is the average CPU utilization in percent of the
-	// service's running instances in the cluster.
+	// MetricCPUAverage is the average CPU utilization of the service's running
+	// instances in the cluster, in percent of the CPU cores the service
+	// requested per instance (its vcpus). It can exceed 100 if the runtime
+	// lets instances use more than they requested.
 	MetricCPUAverage = "cpu_avg"
 )
 

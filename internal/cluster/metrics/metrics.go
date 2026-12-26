@@ -29,8 +29,19 @@ var (
 type Calculator interface {
 	// Name is the name the root autoscaler requests the metric by.
 	Name() string
-	// Calculate computes the metric over job's instances in this cluster.
-	Calculate(job *resourceabstractor.Job, params json.RawMessage) (Result, error)
+	// Calculate computes the metric over the job's instances in this cluster.
+	Calculate(in Input) (Result, error)
+}
+
+// Input is what a calculator computes a metric from.
+type Input struct {
+	// Job is the service's job document in this cluster.
+	Job *resourceabstractor.Job
+	// Workers holds the workers of the job's running instances by ID. A
+	// worker the resource abstractor doesn't know is missing.
+	Workers map[string]resourceabstractor.Worker
+	// Params are the request's params, passed as they are.
+	Params json.RawMessage
 }
 
 // Result is a computed metric.

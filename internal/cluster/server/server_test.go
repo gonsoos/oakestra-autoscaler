@@ -14,9 +14,21 @@ import (
 	"gonsoos/oakestra-autoscaler/internal/resourceabstractor"
 )
 
-type fakeJobs map[string]string // ID → job document; "error" fails
+// fakeRA serves job documents by ID; "error" fails. Worker "w2" has two
+// cores, worker "down" fails and all others are unknown.
+type fakeRA map[string]string
 
-func (f fakeJobs) GetJob(_ context.Context, id string) (*resourceabstractor.Job, error) {
+func (f fakeRA) GetWorker(_ context.Context, id string) (*resourceabstractor.Worker, error) {
+	switch id {
+	case "w2":
+		return &resourceabstractor.Worker{ID: id, Cores: 2}, nil
+	case "down":
+		return nil, errors.New("resource abstractor down")
+	}
+	return nil, fmt.Errorf("worker %s: %w", id, resourceabstractor.ErrNotFound)
+}
+
+func (f fakeRA) GetJob(_ context.Context, id string) (*resourceabstractor.Job, error) {
 	doc, ok := f[id]
 	if !ok {
 		return nil, fmt.Errorf("job %s: %w", id, resourceabstractor.ErrNotFound)
@@ -29,13 +41,18 @@ func (f fakeJobs) GetJob(_ context.Context, id string) (*resourceabstractor.Job,
 }
 
 func TestMetricsAPI(t *testing.T) {
-	jobs := fakeJobs{
-		"busy":    `{"instance_list": [{"status": "RUNNING", "cpu_percent": "90"}, {"status": "RUNNING", "cpu_percent": "70"}]}`,
-		"new":     `{"instance_list": [{"status": "RUNNING", "cpu_percent": ""}]}`,
-		"stopped": `{"instance_list": []}`,
-		"broken":  "error",
+	ra := fakeRA{
+		// On a 2-core worker, 45 and 35 are 90% and 70% of one core.
+		"busy": `{"vcpus": 1, "instance_list": [
+			{"worker_id": "w2", "status": "RUNNING", "cpu_percent": "45"},
+			{"worker_id": "w2", "status": "RUNNING", "cpu_percent": "35"}]}`,
+		"new":            `{"instance_list": [{"worker_id": "w2", "status": "RUNNING", "cpu_percent": ""}]}`,
+		"unknown worker": `{"instance_list": [{"worker_id": "gone", "status": "RUNNING", "cpu_percent": "45"}]}`,
+		"worker down":    `{"instance_list": [{"worker_id": "down", "status": "RUNNING", "cpu_percent": "45"}]}`,
+		"stopped":        `{"instance_list": []}`,
+		"broken":         "error",
 	}
-	srv := httptest.NewServer(Handler(jobs))
+	srv := httptest.NewServer(Handler(ra))
 	defer srv.Close()
 
 	tests := []struct {
@@ -51,6 +68,8 @@ func TestMetricsAPI(t *testing.T) {
 		{"no running instances", `{"service_id": "stopped", "metric": "cpu_avg"}`, http.StatusNotFound},
 		{"no data yet", `{"service_id": "new", "metric": "cpu_avg"}`, http.StatusUnprocessableEntity},
 		{"resource abstractor down", `{"service_id": "broken", "metric": "cpu_avg"}`, http.StatusBadGateway},
+		{"worker unknown to the resource abstractor", `{"service_id": "unknown worker", "metric": "cpu_avg"}`, http.StatusUnprocessableEntity},
+		{"worker lookup fails", `{"service_id": "worker down", "metric": "cpu_avg"}`, http.StatusBadGateway},
 	}
 	for _, tt := range tests {
 		resp, err := http.Post(srv.URL+api.MetricsPath, "application/json", strings.NewReader(tt.body))
