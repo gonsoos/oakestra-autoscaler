@@ -100,7 +100,7 @@ being scheduled or deployed.
 
 ```sh
 go test ./...
-docker build -t ghcr.io/gonsoos/oak-autoscaler:latest .
+docker build -t ghcr.io/gonsoos/oakestra-autoscaler:latest .
 ```
 
 The image runs `/root-autoscaler` by default and contains `/cluster-autoscaler`. Install the components as Oakestra

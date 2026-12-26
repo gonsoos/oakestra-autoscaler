@@ -3,7 +3,7 @@
     "networks": [],
     "volumes": [],
     "services": [{
-	"image": "ghcr.io/gonsoos/oak-autoscaler:latest",
+	"image": "ghcr.io/gonsoos/oakestra-autoscaler:latest",
 	"service_name": "root_autoscaler",
 	"command": "/root-autoscaler",
 	"networks": ["oakestra"],
