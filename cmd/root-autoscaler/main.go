@@ -6,6 +6,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"os"
 	"time"
@@ -24,6 +25,7 @@ import (
 type settings struct {
 	selfURL, port      string
 	clusterPort        string
+	clusterAddrs       map[string]string
 	maxReplicas        int
 	syncInterval       time.Duration
 	scalingInterval    time.Duration
@@ -40,6 +42,9 @@ func readSettings() (settings, error) {
 	}
 	s.port = os.Getenv("AUTOSCALER_PORT")
 	s.clusterPort = env.String("CLUSTER_AUTOSCALER_PORT", "10006")
+	if s.clusterAddrs, err = clusters.ParseAddrs(os.Getenv("CLUSTER_AUTOSCALER_ADDRS")); err != nil {
+		return s, fmt.Errorf("CLUSTER_AUTOSCALER_ADDRS: %w", err)
+	}
 	if s.maxReplicas, err = env.Int("DEFAULT_MAX_REPLICAS", 5); err != nil {
 		return s, err
 	}
@@ -97,6 +102,6 @@ func main() {
 	}
 
 	logger.InfoLogger("root autoscaler running, scaling every %s", s.scalingInterval)
-	ctrl := controller.New(ra, store, clusters.New(ra, s.clusterPort), sm, s.cooldown)
+	ctrl := controller.New(ra, store, clusters.New(ra, s.clusterPort, s.clusterAddrs), sm, s.cooldown)
 	ctrl.Run(ctx, s.scalingInterval)
 }

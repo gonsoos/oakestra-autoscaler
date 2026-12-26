@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -26,24 +27,54 @@ type ClusterLister interface {
 }
 
 // Client asks cluster autoscalers for metrics. A cluster's autoscaler is
-// reached on the address the cluster registered with, on a fixed port.
+// reached on the address the cluster registered with, on a fixed port, unless
+// an override names another address for the cluster.
 type Client struct {
 	clusters   ClusterLister
 	port       string
+	overrides  map[string]string // cluster ID or name → host:port
 	httpClient *http.Client
 
 	mu    sync.RWMutex
-	hosts map[string]string // cluster ID → host
+	addrs map[string]string // cluster ID → host:port
 }
 
-// New returns a client that reaches cluster autoscalers on port.
-func New(clusters ClusterLister, port string) *Client {
+// New returns a client that reaches cluster autoscalers on port, or on the
+// address overrides gives for a cluster's ID or name.
+func New(clusters ClusterLister, port string, overrides map[string]string) *Client {
 	return &Client{
 		clusters:   clusters,
 		port:       port,
+		overrides:  overrides,
 		httpClient: &http.Client{Timeout: 5 * time.Second},
-		hosts:      map[string]string{},
+		addrs:      map[string]string{},
 	}
+}
+
+// ParseAddrs parses address overrides of the form
+// "cluster=host:port,other-cluster=host:port", where a cluster is given by its
+// ID or name. An empty string gives no overrides.
+func ParseAddrs(s string) (map[string]string, error) {
+	addrs := map[string]string{}
+	for _, entry := range strings.Split(s, ",") {
+		entry = strings.TrimSpace(entry)
+		if entry == "" {
+			continue
+		}
+		cluster, addr, ok := strings.Cut(entry, "=")
+		cluster, addr = strings.TrimSpace(cluster), strings.TrimSpace(addr)
+		if !ok || cluster == "" {
+			return nil, fmt.Errorf("%q: want cluster=host:port", entry)
+		}
+		if host, port, err := net.SplitHostPort(addr); err != nil || host == "" || port == "" {
+			return nil, fmt.Errorf("%q: want cluster=host:port", entry)
+		}
+		if _, dup := addrs[cluster]; dup {
+			return nil, fmt.Errorf("cluster %q given twice", cluster)
+		}
+		addrs[cluster] = addr
+	}
+	return addrs, nil
 }
 
 // Refresh updates the clusters' addresses from the resource abstractor.
@@ -52,14 +83,19 @@ func (c *Client) Refresh(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("could not list clusters: %w", err)
 	}
-	hosts := make(map[string]string, len(list))
+	addrs := make(map[string]string, len(list))
 	for _, cl := range list {
-		if cl.IP != "" {
-			hosts[cl.ID] = cl.IP
+		switch {
+		case c.overrides[cl.ID] != "":
+			addrs[cl.ID] = c.overrides[cl.ID]
+		case cl.Name != "" && c.overrides[cl.Name] != "":
+			addrs[cl.ID] = c.overrides[cl.Name]
+		case cl.IP != "":
+			addrs[cl.ID] = net.JoinHostPort(cl.IP, c.port)
 		}
 	}
 	c.mu.Lock()
-	c.hosts = hosts
+	c.addrs = addrs
 	c.mu.Unlock()
 	return nil
 }
@@ -67,7 +103,7 @@ func (c *Client) Refresh(ctx context.Context) error {
 // Metric asks the autoscaler of the given cluster for a metric.
 func (c *Client) Metric(ctx context.Context, clusterID string, req api.MetricRequest) (api.MetricResponse, error) {
 	c.mu.RLock()
-	host, ok := c.hosts[clusterID]
+	addr, ok := c.addrs[clusterID]
 	c.mu.RUnlock()
 	if !ok {
 		return api.MetricResponse{}, fmt.Errorf("cluster %s: %w", clusterID, ErrUnknownCluster)
@@ -77,7 +113,7 @@ func (c *Client) Metric(ctx context.Context, clusterID string, req api.MetricReq
 	if err != nil {
 		return api.MetricResponse{}, err
 	}
-	url := "http://" + net.JoinHostPort(host, c.port) + api.MetricsPath
+	url := "http://" + addr + api.MetricsPath
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
 		return api.MetricResponse{}, err

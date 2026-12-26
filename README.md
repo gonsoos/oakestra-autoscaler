@@ -83,6 +83,7 @@ being scheduled or deployed.
 | `AUTOSCALER_URL`                                     | required  | Host under which the root resource abstractor reaches this autoscaler's hooks. |
 | `AUTOSCALER_PORT`                                    | required  | Port the hook endpoints listen on.                                          |
 | `CLUSTER_AUTOSCALER_PORT`                            | `10006`   | Port of the cluster autoscalers, on the address each cluster registered with. |
+| `CLUSTER_AUTOSCALER_ADDRS`                           | unset     | Addresses for clusters whose autoscaler isn't reachable on their registered address, as `cluster=host:port,…`; `cluster` is a cluster's ID or name, and the ID wins if both are given. |
 | `DEFAULT_MAX_REPLICAS`                               | `5`       | `max_replicas` of services that don't set it.                               |
 | `SCALING_INTERVAL`                                   | `15s`     | How often services are scaled.                                              |
 | `SCALE_COOLDOWN`                                     | `1m`      | Minimum time between two scaling actions on a service.                      |
@@ -123,5 +124,8 @@ bin/root-autoscaler
 
 - The System Manager only lets an account scale services of applications it owns, so the autoscaler only scales
   services of applications owned by `SYSTEM_MANAGER_USER`.
+- A cluster that registered with the hostname of its cluster manager container, such as `test-cluster` on a local
+  oak-dev stack (`cluster_manager`), needs an override: set
+  `CLUSTER_AUTOSCALER_ADDRS=test-cluster=cluster_autoscaler:10006` in the root autoscaler's environment.
 - New instances are placed by Oakestra's scheduler, not necessarily in the cluster whose metrics triggered scaling up.
 - See [`TODO`](TODO) for changing the configuration of existing applications.
